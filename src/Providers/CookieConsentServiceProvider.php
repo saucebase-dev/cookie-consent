@@ -33,6 +33,7 @@ class CookieConsentServiceProvider extends ModuleServiceProvider
             }
 
             return [
+                'enabled' => $settings->enabled,
                 'version' => $settings->version,
                 'position' => $settings->position,
                 'dark' => $settings->dark,

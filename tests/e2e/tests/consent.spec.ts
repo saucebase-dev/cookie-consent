@@ -30,6 +30,7 @@ async function countChangesFromNow(page: Page) {
 }
 
 const DEFAULTS = {
+    enabled: true,
     position: 'bottom-left',
     dark: false,
     disabled_categories: [],
@@ -379,6 +380,32 @@ test.describe('Cookie consent', () => {
             0,
         );
         await visitor.close();
+    });
+
+    test('turned off, nobody is asked, and it picks up where it was', async ({
+        page,
+        laravel,
+    }) => {
+        await set(laravel, { enabled: false });
+        await page.goto('/');
+        await expect(page.getByRole('contentinfo')).toBeVisible();
+        await expect(page.getByTestId('cookie-banner')).toBeHidden();
+        await expect(page.getByTestId('cookie-settings-link')).toBeHidden();
+
+        await set(laravel, { enabled: true });
+        await page.reload();
+        await page.getByTestId('cookie-accept').click();
+        await expect(page.getByTestId('cookie-banner')).toBeHidden();
+
+        await set(laravel, { enabled: false });
+        await page.reload();
+        await expect(page.getByRole('contentinfo')).toBeVisible();
+        await expect(page.getByTestId('cookie-settings-link')).toBeHidden();
+
+        await set(laravel, { enabled: true });
+        await page.reload();
+        await expect(page.getByTestId('cookie-settings-link')).toBeVisible();
+        await expect(page.getByTestId('cookie-banner')).toBeHidden();
     });
 
     test('a marked script runs only while its category is allowed', async ({

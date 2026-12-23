@@ -77,7 +77,7 @@ function saveAll(accepted: boolean) {
 
 <template>
     <CookieBanner
-        v-if="!consent.answered"
+        v-if="consent.enabled && !consent.answered"
         :position="consent.position"
         :dark="consent.dark"
         :notice="!optional.length"

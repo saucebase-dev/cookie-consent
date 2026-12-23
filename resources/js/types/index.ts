@@ -9,6 +9,8 @@ export interface CookieCategory {
 }
 
 export interface CookieConsent {
+    /** Off, nobody is asked and only the required categories are listed. */
+    enabled: boolean;
     /** The policy version the visitor is asked about. */
     version: number | string;
     /** Where the banner sits. */

@@ -18,6 +18,7 @@ class CookieConsentSettingsTest extends TestCase
     {
         $settings = app(CookieConsentSettings::class);
 
+        $this->assertTrue($settings->enabled);
         $this->assertSame(BannerPosition::BottomLeft, $settings->position);
         $this->assertFalse($settings->dark);
         $this->assertSame([], $settings->disabled_categories);
@@ -33,11 +34,12 @@ class CookieConsentSettingsTest extends TestCase
         Livewire::test(SettingsPage::class)
             ->assertSchemaStateSet(['categories' => ['analytics', 'marketing']])
             ->set('data.categories', ['analytics'])
-            ->fillForm(['position' => 'bar', 'dark' => true, 'days' => 90])
+            ->fillForm(['enabled' => false, 'position' => 'bar', 'dark' => true, 'days' => 90])
             ->call('save')
             ->assertHasNoFormErrors();
 
         $settings = new CookieConsentSettings;
+        $this->assertFalse($settings->enabled);
         $this->assertSame(BannerPosition::Bar, $settings->position);
         $this->assertTrue($settings->dark);
         $this->assertSame(['marketing'], $settings->disabled_categories);

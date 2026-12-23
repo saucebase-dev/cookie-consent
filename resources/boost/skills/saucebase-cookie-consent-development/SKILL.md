@@ -9,17 +9,17 @@ Paths are relative to `modules/cookie-consent/` unless they say otherwise. Comma
 
 ## Key files
 
-| File                                              | Role                                                                                                                |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `src/Consent.php`                                 | Reads the visitor's answer from the request's cookie                                                                |
-| `src/Http/Controllers/StoreConsentController.php` | `POST /cookie-consent`: stores the answer, dispatches `ConsentUpdated`                                              |
-| `src/Providers/CookieConsentServiceProvider.php`  | Shares the `cookieConsent` prop                                                                                     |
-| `src/Settings/CookieConsentSettings.php`          | Position, categories turned off, days and policy version; `src/Filament/Pages/CookieConsentSettings.php` edits them |
-| `resources/js/lib/consent.ts`                     | `hasConsent()` and the `cookie-consent:change` event, for scripts outside components                                |
-| `resources/js/lib/slots.ts`                       | The core slot for each `position`; `app.ts(x)` registers one banner per slot and only the configured one renders    |
-| `resources/views/google.blade.php`                | Google Consent Mode, for the app's `<head>`. Needs only the change event's `detail`                                 |
-| `CookieConsentSlot`                               | Reads the prop, posts answers, opens the settings, feeds `lib/consent.ts`. Covered by E2E                           |
-| `CookieBanner`, `CookiePreferences`               | Views from props, with stories                                                                                      |
+| File                                              | Role                                                                                                                           |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `src/Consent.php`                                 | Reads the visitor's answer from the request's cookie                                                                           |
+| `src/Http/Controllers/StoreConsentController.php` | `POST /cookie-consent`: stores the answer, dispatches `ConsentUpdated`                                                         |
+| `src/Providers/CookieConsentServiceProvider.php`  | Shares the `cookieConsent` prop                                                                                                |
+| `src/Settings/CookieConsentSettings.php`          | On or off, position, categories turned off, days and policy version; `src/Filament/Pages/CookieConsentSettings.php` edits them |
+| `resources/js/lib/consent.ts`                     | `hasConsent()` and the `cookie-consent:change` event, for scripts outside components                                           |
+| `resources/js/lib/slots.ts`                       | The core slot for each `position`; `app.ts(x)` registers one banner per slot and only the configured one renders               |
+| `resources/views/google.blade.php`                | Google Consent Mode, for the app's `<head>`. Needs only the change event's `detail`                                            |
+| `CookieConsentSlot`                               | Reads the prop, posts answers, opens the settings, feeds `lib/consent.ts`. Covered by E2E                                      |
+| `CookieBanner`, `CookiePreferences`               | Views from props, with stories                                                                                                 |
 
 ## Rules
 
@@ -30,6 +30,7 @@ Paths are relative to `modules/cookie-consent/` unless they say otherwise. Comma
 - Other tabs follow a change through `onOutsideChange()`: `cookieStore` where it exists, else when the visitor returns to the tab.
 - An answer counts only if it covers every optional category, so a category added or turned on later asks again.
 - Read categories through `Consent::categories()`, which leaves out the disabled ones, not from config.
+- Turned off (`enabled`), `Consent::categories()` lists only the required ones, so nothing optional is granted, not even an earlier yes. The cookie stays for when it is back on.
 - Anything unreadable, missing or of another version counts as no answer: only required categories are granted.
 - Reject all looks like Accept all, and optional categories start unchecked. Keep both: consent must be as easy to refuse as to give.
 - The settings open on clicks on `a[href="#cookie-settings"]`, not on `hashchange`: Inertia writes a deep link's fragment back into the address, and a second click on it changes nothing.

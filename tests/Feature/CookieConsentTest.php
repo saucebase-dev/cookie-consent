@@ -135,6 +135,25 @@ class CookieConsentTest extends TestCase
         $this->assertFalse(app(Consent::class)->has('marketing'));
     }
 
+    /** Without the banner nobody can take a yes back, so an earlier one doesn't count meanwhile. */
+    public function test_turned_off_it_allows_only_the_required_categories_and_keeps_the_answers(): void
+    {
+        $this->answer(['analytics' => true, 'marketing' => false]);
+        $this->settings(['enabled' => false]);
+
+        $this->get('/')
+            ->assertCookieMissing(Consent::COOKIE)
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+                ->where('cookieConsent.enabled', false)
+                ->has('cookieConsent.categories', 1)
+                ->where('cookieConsent.granted', ['necessary' => true]));
+        $this->assertFalse(app(Consent::class)->has('analytics'));
+
+        $this->settings(['enabled' => true]);
+
+        $this->assertConsent(true, ['necessary' => true, 'analytics' => true, 'marketing' => false]);
+    }
+
     public function test_with_nothing_optional_the_notice_is_accepted_once(): void
     {
         $this->settings(['disabled_categories' => ['analytics', 'marketing']]);

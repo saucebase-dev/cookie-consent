@@ -41,6 +41,9 @@ class CookieConsentSettings extends SettingsPage
         $optional = $this->optional();
 
         return $schema->columns(1)->components([
+            Toggle::make('enabled')
+                ->label(__('Show the cookie banner'))
+                ->helperText(__('While it is off, nobody is asked and only necessary cookies are allowed. Answers already given count again once it is back on.')),
             CheckboxList::make('categories')
                 ->label(__('Ask visitors about'))
                 ->helperText(__('Leave out what your site does not use. With none, the banner is a notice with one Accept button.'))

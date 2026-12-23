@@ -38,13 +38,15 @@ class Consent
             ->all();
     }
 
-    /** @return Collection<string, array<string, mixed>> the categories this app uses */
+    /** @return Collection<string, array<string, mixed>> the categories this app uses, only the required ones while the banner is off */
     public static function categories(): Collection
     {
-        $disabled = app(CookieConsentSettings::class)->disabled_categories;
+        $settings = app(CookieConsentSettings::class);
 
         return self::configured()
-            ->reject(fn (array $category, string $key): bool => ! ($category['required'] ?? false) && in_array($key, $disabled, true));
+            ->reject(fn (array $category, string $key): bool => ! ($category['required'] ?? false)
+                // Without the banner nobody can take a yes back, so an earlier one doesn't count either.
+                && (! $settings->enabled || in_array($key, $settings->disabled_categories, true)));
     }
 
     /** @return Collection<string, array<string, mixed>> the categories from config, also the ones turned off */

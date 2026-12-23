@@ -13,7 +13,7 @@ const FRAGMENT = '#cookie-settings';
  */
 export function CookieConsentSlot() {
     const consent = usePage().props.cookieConsent as CookieConsent;
-    const { answered, granted, categories } = consent;
+    const { enabled, answered, granted, categories } = consent;
     const optional = categories.filter((category) => !category.required);
     const privacyUrl = route().has('privacy') ? route('privacy') : undefined;
     const [open, setOpen] = useState(false);
@@ -72,7 +72,7 @@ export function CookieConsentSlot() {
 
     return (
         <>
-            {!answered && (
+            {enabled && !answered && (
                 <CookieBanner
                     position={consent.position}
                     dark={consent.dark}

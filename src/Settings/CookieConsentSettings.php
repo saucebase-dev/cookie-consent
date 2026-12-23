@@ -7,6 +7,9 @@ use Spatie\LaravelSettings\Settings;
 
 class CookieConsentSettings extends Settings
 {
+    /** Off, nobody is asked, and only the required categories are allowed. */
+    public bool $enabled;
+
     public BannerPosition $position;
 
     /** The banner is dark on a light page too, to stand out. On a dark page it already is. */

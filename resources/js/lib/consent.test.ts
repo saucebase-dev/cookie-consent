@@ -7,6 +7,7 @@ const changed = vi.fn();
 
 /** The page prop as the server renders it for a visitor who hasn't answered. */
 const unanswered: CookieConsent = {
+    enabled: true,
     version: 1,
     position: 'bottom-left',
     dark: false,

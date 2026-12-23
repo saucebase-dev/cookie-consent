@@ -21,7 +21,7 @@ A module for [Saucebase](https://github.com/saucebase-dev/saucebase), the AI-rea
 - **A banner** with Accept all, Reject all and Preferences, in a corner or a bar along the bottom, until the visitor answers
 - **A simple notice** with one Accept button, for an app with only necessary cookies
 - **Categories** you set in config: necessary, analytics and marketing to start with
-- **An admin page** to choose the categories in use, the banner's position and how long an answer lasts
+- **An admin page** to turn it on or off, and to choose the categories in use, the banner's position and how long an answer lasts
 - **A "Cookie settings" link** in the public footer, so visitors can change their mind
 - **One check on the server and in the browser** for any script that needs permission
 - **Blocks the scripts you mark** until their category is accepted, such as Google's tag or the Meta Pixel
@@ -54,6 +54,7 @@ In the admin panel, under **Settings > Cookie consent**, you choose:
 
 - Which categories visitors are asked about. With none, the banner is a notice with one Accept button.
 - Where the banner sits: a corner, or a bar along the bottom.
+- Show the cookie banner: off, nobody is asked and only necessary cookies are allowed.
 - Always dark: a dark banner on a light page too, so it stands out.
 - How many days an answer lasts.
 - **Ask everyone again**, for when your cookie policy changes.
