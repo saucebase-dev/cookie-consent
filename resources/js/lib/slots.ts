@@ -1,4 +1,4 @@
-/** Where core renders the banner for each `cookie-consent.position`. */
+/** Where core renders the banner for each `position` setting. */
 export const slots = {
     'top-left': 'app::corner.top-left',
     'top-right': 'app::corner.top-right',

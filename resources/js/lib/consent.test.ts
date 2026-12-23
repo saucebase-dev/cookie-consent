@@ -9,6 +9,7 @@ const changed = vi.fn();
 const unanswered: CookieConsent = {
     version: 1,
     position: 'bottom-left',
+    dark: false,
     answered: false,
     granted: { necessary: true, analytics: false, marketing: false },
     categories,
@@ -22,7 +23,7 @@ function answer(choices: Record<string, unknown>, version = 1) {
 beforeEach(async () => {
     vi.resetModules();
     vi.stubGlobal('window', new EventTarget());
-    vi.stubGlobal('document', { cookie: '' });
+    vi.stubGlobal('document', { cookie: '', querySelectorAll: () => [] });
     changed.mockReset();
     window.addEventListener('cookie-consent:change', changed);
     consent = await import('./consent');

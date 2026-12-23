@@ -56,5 +56,19 @@ export const Notice = meta.story({
     },
 });
 
-/** `cookie-consent.position` set to `bar`. */
+/** The `position` setting on `bar`. */
 export const Bar = meta.story({ args: { position: 'bar' } });
+
+/** The `dark` setting: dark on a light page too, with the theme's own dark colours. */
+export const Dark = meta.story({
+    args: { dark: true },
+    globals: { theme: 'light' },
+    play: async ({ canvas }) => {
+        const banner = getComputedStyle(canvas.getByRole('region'));
+        const page = getComputedStyle(document.documentElement);
+
+        await expect(banner.getPropertyValue('--popover')).not.toBe(
+            page.getPropertyValue('--popover'),
+        );
+    },
+});

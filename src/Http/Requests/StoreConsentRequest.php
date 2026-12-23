@@ -6,6 +6,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\In;
 use Modules\CookieConsent\Consent;
+use Modules\CookieConsent\Settings\CookieConsentSettings;
 
 class StoreConsentRequest extends FormRequest
 {
@@ -15,7 +16,7 @@ class StoreConsentRequest extends FormRequest
         return collect(Consent::optionalCategories())
             ->mapWithKeys(fn (string $category): array => ["choices.{$category}" => ['required', 'boolean']])
             // The version the visitor saw: a yes to an old policy is no yes to the new one.
-            ->put('version', ['required', Rule::in([config('cookie-consent.version')])])
+            ->put('version', ['required', Rule::in([app(CookieConsentSettings::class)->version])])
             ->all();
     }
 

@@ -75,6 +75,7 @@ export function CookieConsentSlot() {
             {!answered && (
                 <CookieBanner
                     position={consent.position}
+                    dark={consent.dark}
                     notice={optional.length === 0}
                     privacyUrl={privacyUrl}
                     onAccept={() => saveAll(true)}

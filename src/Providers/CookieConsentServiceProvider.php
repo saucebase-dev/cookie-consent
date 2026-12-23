@@ -6,7 +6,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Support\Facades\Cookie;
 use Inertia\Inertia;
 use Modules\CookieConsent\Consent;
-use Modules\CookieConsent\Enums\BannerPosition;
+use Modules\CookieConsent\Settings\CookieConsentSettings;
 use Saucebase\Core\Providers\ModuleServiceProvider;
 
 class CookieConsentServiceProvider extends ModuleServiceProvider
@@ -24,6 +24,7 @@ class CookieConsentServiceProvider extends ModuleServiceProvider
         // Always: a partial reload has to notice a new policy version too.
         Inertia::share('cookieConsent', Inertia::always(function (): array {
             $consent = app(Consent::class);
+            $settings = app(CookieConsentSettings::class);
 
             // An answer to an old version. A page from the browser's history can still have that
             // version, and would accept it.
@@ -32,9 +33,9 @@ class CookieConsentServiceProvider extends ModuleServiceProvider
             }
 
             return [
-                'version' => config('cookie-consent.version'),
-                // A typo must not hide the banner.
-                'position' => BannerPosition::tryFrom((string) config('cookie-consent.position')) ?? BannerPosition::BottomLeft,
+                'version' => $settings->version,
+                'position' => $settings->position,
+                'dark' => $settings->dark,
                 'answered' => $consent->answered(),
                 'granted' => $consent->granted(),
                 'categories' => Consent::categories()

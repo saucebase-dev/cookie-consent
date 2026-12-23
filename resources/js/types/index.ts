@@ -13,6 +13,8 @@ export interface CookieConsent {
     version: number | string;
     /** Where the banner sits. */
     position: BannerPosition;
+    /** Whether the banner is dark on a light page too. */
+    dark: boolean;
     /** Whether the visitor answered the current policy version, whatever the answer. */
     answered: boolean;
     /** Every category, required ones included. */

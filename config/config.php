@@ -1,27 +1,13 @@
 <?php
 
+/*
+ * What a developer sets. The banner's position, which categories are in use, how long an
+ * answer lasts and asking everyone again are in the admin panel, under Settings.
+ */
 return [
     /*
-     * How many days an answer lasts before the banner asks again.
-     */
-    'days' => 180,
-
-    /*
-     * Raise this when your cookie policy changes: every visitor is asked again, and nothing
-     * optional is allowed until they answer. A category you add asks again by itself.
-     */
-    'version' => 1,
-
-    /*
-     * Where the banner sits: `top-left`, `top-right`, `bottom-left`, `bottom-right`, or
-     * `bar` for a bar along the bottom.
-     */
-    'position' => env('COOKIE_CONSENT_POSITION', 'bottom-left'),
-
-    /*
      * What a visitor can agree to. A `required` category is always on; the others stay off
-     * until accepted. Disable the ones your app doesn't use. With none left to ask about, the
-     * banner becomes a notice with one Accept button.
+     * until accepted. A category you add asks every visitor again by itself.
      *
      * Labels and descriptions go through `__()`: translate them in `lang/<locale>.json`.
      */
@@ -32,12 +18,10 @@ return [
             'required' => true,
         ],
         'analytics' => [
-            'enabled' => env('COOKIE_CONSENT_ANALYTICS', true),
             'label' => 'Analytics',
             'description' => 'Help us understand how the site is used, so we can improve it.',
         ],
         'marketing' => [
-            'enabled' => env('COOKIE_CONSENT_MARKETING', true),
             'label' => 'Marketing',
             'description' => 'Measure our campaigns and show you relevant ads.',
         ],

@@ -6,7 +6,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia;
 use Modules\CookieConsent\Consent;
+use Modules\CookieConsent\Enums\BannerPosition;
 use Modules\CookieConsent\Events\ConsentUpdated;
+use Modules\CookieConsent\Settings\CookieConsentSettings;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -18,7 +20,7 @@ class CookieConsentTest extends TestCase
     {
         parent::setUp();
 
-        config(['cookie-consent.version' => 1, 'cookie-consent.categories' => [
+        config(['cookie-consent.categories' => [
             'necessary' => ['label' => 'Necessary', 'description' => '', 'required' => true],
             'analytics' => ['label' => 'Analytics', 'description' => ''],
             'marketing' => ['label' => 'Marketing', 'description' => ''],
@@ -55,7 +57,7 @@ class CookieConsentTest extends TestCase
     public function test_a_new_policy_version_asks_again(): void
     {
         $this->answer(['analytics' => true, 'marketing' => true]);
-        config(['cookie-consent.version' => 2]);
+        $this->settings(['version' => 2]);
 
         $this->assertConsent(false, ['necessary' => true, 'analytics' => false, 'marketing' => false]);
     }
@@ -66,7 +68,7 @@ class CookieConsentTest extends TestCase
         $this->answer(['analytics' => true, 'marketing' => true]);
         $this->get('/')->assertCookieMissing(Consent::COOKIE);
 
-        config(['cookie-consent.version' => 2]);
+        $this->settings(['version' => 2]);
 
         $this->get('/')->assertCookieExpired(Consent::COOKIE);
     }
@@ -117,7 +119,7 @@ class CookieConsentTest extends TestCase
 
     public function test_an_answer_to_a_policy_that_changed_meanwhile_is_refused(): void
     {
-        config(['cookie-consent.version' => 2]);
+        $this->settings(['version' => 2]);
 
         $this->post(route('cookie-consent.store'), ['version' => 1, 'choices' => ['analytics' => true, 'marketing' => true]])
             ->assertSessionHasErrors('version')
@@ -127,7 +129,7 @@ class CookieConsentTest extends TestCase
     public function test_a_disabled_category_is_neither_asked_about_nor_granted(): void
     {
         $this->answer(['analytics' => true, 'marketing' => true]);
-        config(['cookie-consent.categories.marketing.enabled' => false]);
+        $this->settings(['disabled_categories' => ['marketing']]);
 
         $this->assertConsent(true, ['necessary' => true, 'analytics' => true]);
         $this->assertFalse(app(Consent::class)->has('marketing'));
@@ -135,7 +137,7 @@ class CookieConsentTest extends TestCase
 
     public function test_with_nothing_optional_the_notice_is_accepted_once(): void
     {
-        config(['cookie-consent.categories.analytics.enabled' => false, 'cookie-consent.categories.marketing.enabled' => false]);
+        $this->settings(['disabled_categories' => ['analytics', 'marketing']]);
         $this->assertConsent(false, ['necessary' => true]);
 
         $this->answer([]);
@@ -146,21 +148,38 @@ class CookieConsentTest extends TestCase
     /** Or turning analytics on later would never ask the visitors who already answered. */
     public function test_a_category_added_after_the_answer_asks_again(): void
     {
-        config(['cookie-consent.categories.marketing.enabled' => false]);
+        $this->settings(['disabled_categories' => ['marketing']]);
         $this->answer(['analytics' => true]);
-        config(['cookie-consent.categories.marketing.enabled' => true]);
+        $this->settings(['disabled_categories' => []]);
 
         $this->assertConsent(false, ['necessary' => true, 'analytics' => false, 'marketing' => false]);
     }
 
-    /** A typo must not hide the banner. */
-    public function test_an_unknown_position_falls_back_to_the_default(): void
+    /** Its page in the admin doesn't offer it, but a stored list could name it. */
+    public function test_a_required_category_stays_on(): void
     {
-        config(['cookie-consent.position' => 'bar']);
-        $this->get('/')->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('cookieConsent.position', 'bar'));
+        $this->settings(['disabled_categories' => ['necessary']]);
 
-        config(['cookie-consent.position' => 'botom-left']);
-        $this->get('/')->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('cookieConsent.position', 'bottom-left'));
+        $this->assertTrue(app(Consent::class)->has('necessary'));
+    }
+
+    public function test_the_page_gets_how_the_banner_looks(): void
+    {
+        $this->settings(['position' => BannerPosition::Bar, 'dark' => true]);
+
+        $this->get('/')->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->where('cookieConsent.position', 'bar')
+            ->where('cookieConsent.dark', true));
+    }
+
+    public function test_the_answer_lasts_as_long_as_the_settings_say(): void
+    {
+        $this->settings(['days' => 30]);
+
+        $cookie = $this->post(route('cookie-consent.store'), ['version' => 1, 'choices' => ['analytics' => true, 'marketing' => true]])
+            ->getCookie(Consent::COOKIE, false);
+
+        $this->assertEqualsWithDelta(now()->addDays(30)->timestamp, $cookie->getExpiresTime(), 60);
     }
 
     public function test_an_answer_is_announced_with_only_the_optional_categories(): void
@@ -179,6 +198,12 @@ class CookieConsentTest extends TestCase
     {
         $this->assertFalse(app(Consent::class)->has('made-up'));
         $this->assertTrue(app(Consent::class)->has('necessary'));
+    }
+
+    /** @param array<string, mixed> $values */
+    private function settings(array $values): void
+    {
+        app(CookieConsentSettings::class)->fill($values)->save();
     }
 
     /** @param array<string, bool> $choices */

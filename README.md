@@ -21,13 +21,15 @@ A module for [Saucebase](https://github.com/saucebase-dev/saucebase), the AI-rea
 - **A banner** with Accept all, Reject all and Preferences, in a corner or a bar along the bottom, until the visitor answers
 - **A simple notice** with one Accept button, for an app with only necessary cookies
 - **Categories** you set in config: necessary, analytics and marketing to start with
+- **An admin page** to choose the categories in use, the banner's position and how long an answer lasts
 - **A "Cookie settings" link** in the public footer, so visitors can change their mind
 - **One check on the server and in the browser** for any script that needs permission
+- **Blocks the scripts you mark** until their category is accepted, such as Google's tag or the Meta Pixel
 - **Asks again** when you change your policy or add a category
 - **Google Consent Mode**, for Google Analytics, Tag Manager and Ads
 - **Vue and React**
 
-The module keeps the visitor's answer and tells your code. It doesn't find or block trackers by itself: start each one only after its category is accepted, as shown below.
+The module keeps the visitor's answer and tells your code. It doesn't find trackers by itself: mark each script, or start it from your code, as shown below.
 
 ## Install
 
@@ -48,17 +50,25 @@ npm install && npm run build
 
 ## Configuration
 
-The usual changes need only your `.env`:
+In the admin panel, under **Settings > Cookie consent**, you choose:
 
-```env
-COOKIE_CONSENT_ANALYTICS=false
-COOKIE_CONSENT_MARKETING=false
-COOKIE_CONSENT_POSITION=bar
-```
+- Which categories visitors are asked about. With none, the banner is a notice with one Accept button.
+- Where the banner sits: a corner, or a bar along the bottom.
+- Always dark: a dark banner on a light page too, so it stands out.
+- How many days an answer lasts.
+- **Ask everyone again**, for when your cookie policy changes.
 
-With both categories off, the banner is a notice with one Accept button. The position is a corner (`bottom-left` by default) or `bar`. The [docs](https://docs.saucebase.dev/modules/cookie-consent/#configuration) cover the categories, the policy version and Google Consent Mode.
+The categories themselves, with their text, are in `config/config.php`. The [docs](https://docs.saucebase.dev/modules/cookie-consent/#configuration) cover them and Google Consent Mode.
 
 ## Usage
+
+A script tag that must wait for consent, in `resources/views/app.blade.php`:
+
+```html
+<script type="text/plain" data-cookie-category="marketing" src="https://example.com/pixel.js"></script>
+```
+
+It runs once the visitor accepts its category. If they take it back, the page reloads without it.
 
 On the server:
 

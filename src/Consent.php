@@ -4,6 +4,7 @@ namespace Modules\CookieConsent;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Modules\CookieConsent\Settings\CookieConsentSettings;
 
 /**
  * What the current visitor agreed to, read from their cookie. Nothing optional is allowed
@@ -40,8 +41,16 @@ class Consent
     /** @return Collection<string, array<string, mixed>> the categories this app uses */
     public static function categories(): Collection
     {
-        return collect(config('cookie-consent.categories'))
-            ->filter(fn (array $category): bool => $category['enabled'] ?? true);
+        $disabled = app(CookieConsentSettings::class)->disabled_categories;
+
+        return self::configured()
+            ->reject(fn (array $category, string $key): bool => ! ($category['required'] ?? false) && in_array($key, $disabled, true));
+    }
+
+    /** @return Collection<string, array<string, mixed>> the categories from config, also the ones turned off */
+    public static function configured(): Collection
+    {
+        return collect(config('cookie-consent.categories'));
     }
 
     /** @return list<string> the categories a visitor is asked about */
@@ -58,7 +67,7 @@ class Consent
     {
         $answer = json_decode($this->request->cookies->getString(self::COOKIE), true);
 
-        if (! is_array($answer) || ($answer['version'] ?? null) !== config('cookie-consent.version')) {
+        if (! is_array($answer) || ($answer['version'] ?? null) !== app(CookieConsentSettings::class)->version) {
             return null;
         }
 

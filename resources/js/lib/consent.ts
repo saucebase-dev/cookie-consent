@@ -1,4 +1,5 @@
 import type { CookieConsent } from '../types';
+import { runScripts } from './scripts';
 
 /** Written by the server (`Consent::COOKIE`), in plain text so this can read it. */
 const COOKIE = 'cookie_consent';
@@ -82,6 +83,8 @@ export function syncConsent(consent: CookieConsent): CookieConsent {
         window.dispatchEvent(
             new CustomEvent(CHANGE, { detail: latest.granted }),
         );
+        // After the event: Google has to hear the answer before its tag starts.
+        runScripts(latest.granted);
     }
 
     return latest;

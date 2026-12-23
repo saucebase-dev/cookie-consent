@@ -1,5 +1,6 @@
 import { expect, test } from '@e2e/fixtures';
 import type { Page } from '@playwright/test';
+import type { Laravel } from '@saucebase/laravel-playwright';
 
 type Counted = Window & { consentChanges: number };
 
@@ -28,7 +29,32 @@ async function countChangesFromNow(page: Page) {
     return readCount(page);
 }
 
+const DEFAULTS = {
+    position: 'bottom-left',
+    dark: false,
+    disabled_categories: [],
+    days: 180,
+    version: 1,
+};
+
+/** The settings are in the database, so every test shares them: `afterEach` puts them back. */
+async function set(
+    laravel: Laravel,
+    settings: Partial<Record<keyof typeof DEFAULTS, unknown>>,
+) {
+    for (const [name, value] of Object.entries(settings)) {
+        await laravel.query(
+            'UPDATE settings SET payload = ? WHERE name = ? AND `group` = ?',
+            [JSON.stringify(value), name, 'cookie-consent'],
+        );
+    }
+}
+
 test.describe('Cookie consent', () => {
+    // One at a time: see `set()`.
+    test.describe.configure({ mode: 'default' });
+    test.afterEach(({ laravel }) => set(laravel, DEFAULTS));
+
     for (const [answer, checked] of [
         ['accept', 'checked'],
         ['reject', 'unchecked'],
@@ -146,7 +172,7 @@ test.describe('Cookie consent', () => {
         laravel,
     }) => {
         await page.goto('/');
-        await laravel.config('cookie-consent.version', 2);
+        await set(laravel, { version: 2 });
         await page.getByTestId('cookie-preferences').click();
         await page.getByTestId('cookie-save').click();
 
@@ -199,14 +225,9 @@ test.describe('Cookie consent', () => {
         page,
         laravel,
     }) => {
-        await laravel.config(
-            'cookie-consent.categories.analytics.enabled',
-            false,
-        );
-        await laravel.config(
-            'cookie-consent.categories.marketing.enabled',
-            false,
-        );
+        await set(laravel, {
+            disabled_categories: ['analytics', 'marketing'],
+        });
         await page.goto('/');
 
         await expect(page.getByTestId('cookie-reject')).toHaveCount(0);
@@ -227,7 +248,7 @@ test.describe('Cookie consent', () => {
         bar: { x: 0, right: 0, bottom: 0 },
     })) {
         test(`the banner can sit at ${position}`, async ({ page, laravel }) => {
-            await laravel.config('cookie-consent.position', position);
+            await set(laravel, { position });
             await page.goto('/');
             await expect(page.getByTestId('cookie-banner')).toHaveCount(1);
 
@@ -249,6 +270,238 @@ test.describe('Cookie consent', () => {
                 .toMatchObject(expected);
         });
     }
+
+    test("on a wide screen, the bar's content lines up with the navbar's", async ({
+        page,
+        laravel,
+    }) => {
+        await set(laravel, { position: 'bar' });
+        await page.setViewportSize({ width: 2560, height: 900 });
+        await page.goto('/');
+        await expect(page.getByTestId('cookie-banner')).toBeVisible();
+        const edges = (selector: string) =>
+            page.locator(selector).evaluate((element) => {
+                const { left, right } = element.getBoundingClientRect();
+
+                return [Math.round(left), Math.round(right)];
+            });
+
+        expect(await edges('[data-testid=cookie-banner] > div')).toEqual(
+            await edges('header > nav'),
+        );
+    });
+
+    for (const width of [1280, 390]) {
+        test(`at ${width}px, the bottom corners sit above the bar until it goes`, async ({
+            page,
+            laravel,
+        }) => {
+            await set(laravel, { position: 'bar' });
+            await page.setViewportSize({ width, height: 800 });
+            await page.goto('/');
+            const banner = page.getByTestId('cookie-banner');
+            const height = await banner.evaluate((bar) => bar.clientHeight);
+            /** From the window's bottom to each corner, where modules float a bubble or an alert. */
+            const gaps = () =>
+                page
+                    .locator('[data-corner^=bottom]')
+                    .evaluateAll((corners) =>
+                        corners.map((corner) =>
+                            Math.round(
+                                document.documentElement.clientHeight -
+                                    corner.getBoundingClientRect().bottom,
+                            ),
+                        ),
+                    );
+
+            // The bar's height with its border, and the corner's own distance.
+            const above = height + 1 + 24;
+            await expect.poll(gaps).toEqual([above, above]);
+
+            await page.getByTestId('cookie-accept').click();
+            await expect(banner).toBeHidden();
+            await expect.poll(gaps).toEqual([24, 24]);
+        });
+    }
+
+    test('always dark looks the same on a light and a dark page', async ({
+        page,
+        laravel,
+    }) => {
+        const colour = () =>
+            page
+                .getByTestId('cookie-banner')
+                .evaluate((banner) => getComputedStyle(banner).backgroundColor);
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.goto('/');
+        const dark = await colour();
+        await page.emulateMedia({ colorScheme: 'light' });
+        await page.reload();
+        expect(await colour()).not.toBe(dark);
+
+        await set(laravel, { dark: true });
+        await page.reload();
+        expect(await colour()).toBe(dark);
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.reload();
+        expect(await colour()).toBe(dark);
+    });
+
+    test('an admin turns a category off and asks everyone again', async ({
+        page,
+        browser,
+        credentials,
+        loginAs,
+    }) => {
+        const visitor = await browser.newContext({ ignoreHTTPSErrors: true });
+        const site = await visitor.newPage();
+        await site.goto(new URL('/', test.info().project.use.baseURL).href);
+        await site.getByTestId('cookie-accept').click();
+        await expect(site.getByTestId('cookie-banner')).toBeHidden();
+
+        await loginAs(credentials.admin);
+        await page.goto('/admin/cookie-consent-settings');
+        await page.getByRole('checkbox', { name: 'Marketing' }).uncheck();
+        await page.getByRole('button', { name: 'Save changes' }).click();
+        await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+        await page.getByRole('button', { name: 'Ask everyone again' }).click();
+        await page.getByRole('button', { name: 'Confirm' }).click();
+        await expect(
+            page.getByText('Every visitor will be asked again'),
+        ).toBeVisible();
+
+        await site.reload();
+        await site.getByTestId('cookie-preferences').click();
+        await expect(
+            site.getByTestId('cookie-category-analytics'),
+        ).toHaveAttribute('data-state', 'unchecked');
+        await expect(site.getByTestId('cookie-category-marketing')).toHaveCount(
+            0,
+        );
+        await visitor.close();
+    });
+
+    test('a marked script runs only while its category is allowed', async ({
+        page,
+    }) => {
+        // As an app has them in its <head>.
+        const marked = `
+            <script type="text/plain" data-cookie-category="analytics" src="/tracker.js"></script>
+            <script type="text/plain" data-cookie-category="analytics">window.ran.push(window.ran.includes('tracker') ? 'init' : 'too early')</script>
+            <script type="text/plain" data-cookie-category="marketing">window.ran.push('pixel')</script>
+            <script type="text/plain" data-cookie-category="analytics marketing">window.ran.push('either')</script>
+            <script type="text/plain" data-cookie-category="typo">window.ran.push('typo')</script>`;
+        let downloads = 0;
+        await page.route('**/tracker.js', async (route) => {
+            downloads++;
+            // Slow, so that what follows it has the chance to run too early.
+            await new Promise((resolve) => setTimeout(resolve, 200));
+
+            return route.fulfill({
+                contentType: 'text/javascript',
+                body: "window.ran.push('tracker')",
+            });
+        });
+        await page.route('/', async (route) => {
+            const response = await route.fetch();
+            const html = await response.text();
+            await route.fulfill({
+                response,
+                body: html.replace('</head>', () => `${marked}</head>`),
+            });
+        });
+        await page.addInitScript(() => Object.assign(window, { ran: [] }));
+        const ran = () =>
+            page.evaluate(() =>
+                (window as unknown as { ran: string[] }).ran.toSorted(),
+            );
+        const allow = async (...categories: string[]) => {
+            for (const category of categories) {
+                await page.getByTestId(`cookie-category-${category}`).click();
+            }
+            await page.getByTestId('cookie-save').click();
+            await expect(page.getByTestId('cookie-dialog')).toBeHidden();
+        };
+
+        await page.goto('/');
+        await expect(page.getByTestId('cookie-banner')).toBeVisible();
+        await page.getByTestId('cookie-preferences').click();
+        expect(await ran()).toEqual([]);
+        expect(downloads).toBe(0);
+
+        await allow('analytics');
+        await expect.poll(ran).toEqual(['either', 'init', 'tracker']);
+
+        // One more category: only its own script starts, nothing runs twice.
+        await page.getByTestId('cookie-settings-link').click();
+        await allow('marketing');
+        await expect.poll(ran).toEqual(['either', 'init', 'pixel', 'tracker']);
+
+        await page.reload();
+        await expect.poll(ran).toEqual(['either', 'init', 'pixel', 'tracker']);
+
+        // Withdrawn: a script can't be unloaded, so the page starts over without it.
+        await page.getByTestId('cookie-settings-link').click();
+        const reloaded = page.waitForEvent('load');
+        await allow('analytics');
+        await reloaded;
+        await expect.poll(ran).toEqual(['either', 'pixel']);
+    });
+
+    test('a marked Google tag loads after the answer, and knows it', async ({
+        page,
+        laravel,
+    }) => {
+        const view = await laravel.callFunction<string>(
+            String.raw`Illuminate\Support\Facades\Blade::render`,
+            ["@include('cookie-consent::google')"],
+        );
+        const marks =
+            'type="text/plain" data-cookie-category="analytics marketing"';
+        const tag = `${view}
+            <script ${marks} async src="https://www.googletagmanager.com/gtag/js?id=G-TEST"></script>
+            <script ${marks}>gtag('js', new Date(0)); gtag('config', 'G-TEST');</script>`;
+        let downloads = 0;
+        await page.route('https://www.googletagmanager.com/**', (route) => {
+            downloads++;
+
+            return route.fulfill({ contentType: 'text/javascript', body: '' });
+        });
+        await page.route('/', async (route) => {
+            const response = await route.fetch();
+            const html = await response.text();
+            await route.fulfill({
+                response,
+                body: html.replace('</head>', () => `${tag}</head>`),
+            });
+        });
+        const commands = () =>
+            page.evaluate(() =>
+                (
+                    window as unknown as { dataLayer: ArrayLike<unknown>[] }
+                ).dataLayer.map((command) =>
+                    Array.from(command).slice(0, 2).join(' '),
+                ),
+            );
+
+        await page.goto('/');
+        await expect
+            .poll(commands)
+            .toEqual(['consent default', 'consent update']);
+        expect(downloads).toBe(0);
+
+        await page.getByTestId('cookie-accept').click();
+        await expect
+            .poll(commands)
+            .toEqual([
+                'consent default',
+                'consent update',
+                'consent update',
+                expect.stringMatching(/^js /),
+                'config G-TEST',
+            ]);
+        await expect.poll(() => downloads).toBe(1);
+    });
 
     test('Google is told no first, then the answer, also after a reload', async ({
         page,

@@ -79,6 +79,7 @@ function saveAll(accepted: boolean) {
     <CookieBanner
         v-if="!consent.answered"
         :position="consent.position"
+        :dark="consent.dark"
         :notice="!optional.length"
         :privacy-url="privacyUrl"
         @accept="saveAll(true)"
