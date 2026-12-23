@@ -1,0 +1,69 @@
+<?php
+
+namespace Modules\CookieConsent;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+
+/**
+ * What the current visitor agreed to, read from their cookie. Nothing optional is allowed
+ * until they answer. A queued job has no visitor, so check before dispatching one.
+ */
+class Consent
+{
+    /** Unencrypted, so the browser reads the same answer. `resources/js/lib/consent.ts` names it too. */
+    public const string COOKIE = 'cookie_consent';
+
+    public function __construct(private Request $request) {}
+
+    public function has(string $category): bool
+    {
+        return $this->granted()[$category] ?? false;
+    }
+
+    /** Whether the visitor answered the current policy version, whatever the answer. */
+    public function answered(): bool
+    {
+        return $this->choices() !== null;
+    }
+
+    /** @return array<string, bool> every category, the required ones included */
+    public function granted(): array
+    {
+        $choices = $this->choices() ?? [];
+
+        return self::categories()
+            ->map(fn (array $category, string $key): bool => ($category['required'] ?? false) || ($choices[$key] ?? null) === true)
+            ->all();
+    }
+
+    /** @return Collection<string, array<string, mixed>> the categories this app uses */
+    public static function categories(): Collection
+    {
+        return collect(config('cookie-consent.categories'))
+            ->filter(fn (array $category): bool => $category['enabled'] ?? true);
+    }
+
+    /** @return list<string> the categories a visitor is asked about */
+    public static function optionalCategories(): array
+    {
+        return self::categories()
+            ->reject(fn (array $category): bool => $category['required'] ?? false)
+            ->keys()
+            ->all();
+    }
+
+    /** @return array<string, mixed>|null null until the visitor answers the current version, for every category */
+    private function choices(): ?array
+    {
+        $answer = json_decode($this->request->cookies->getString(self::COOKIE), true);
+
+        if (! is_array($answer) || ($answer['version'] ?? null) !== config('cookie-consent.version')) {
+            return null;
+        }
+
+        $choices = $answer['choices'] ?? null;
+
+        return is_array($choices) && ! array_diff(self::optionalCategories(), array_keys($choices)) ? $choices : null;
+    }
+}

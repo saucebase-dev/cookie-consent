@@ -1,0 +1,13 @@
+# https://taskfile.dev
+version: '3'
+
+tasks:
+    # ── Testing ───────────────────────────────────────────────────
+    test:php:
+        desc: Run PHPUnit tests for Cookie Consent module
+        cmd: php artisan test --testsuite=Modules --filter='^Modules\\CookieConsent\\Tests'
+
+    test:e2e:
+        desc: Run E2E tests for Cookie Consent module
+        cmd: npx playwright test --project="@cookie-consent*" {{.CLI_ARGS}}
+        interactive: true

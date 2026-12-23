@@ -1,0 +1,21 @@
+import type { BannerPosition } from '../lib/slots';
+
+export interface CookieCategory {
+    key: string;
+    label: string;
+    description: string;
+    /** Always on: the visitor can't turn it off. */
+    required: boolean;
+}
+
+export interface CookieConsent {
+    /** The policy version the visitor is asked about. */
+    version: number | string;
+    /** Where the banner sits. */
+    position: BannerPosition;
+    /** Whether the visitor answered the current policy version, whatever the answer. */
+    answered: boolean;
+    /** Every category, required ones included. */
+    granted: Record<string, boolean>;
+    categories: CookieCategory[];
+}
