@@ -7,6 +7,7 @@ const changed = vi.fn();
 
 /** The page prop as the server renders it for a visitor who hasn't answered. */
 const unanswered: CookieConsent = {
+    at: 1,
     enabled: true,
     version: 1,
     position: 'bottom-left',
@@ -80,9 +81,9 @@ it('trusts the cookie over a page from the history', () => {
 
 it('keeps the current policy on a page from before it changed', () => {
     const old = { ...unanswered, answered: true };
-    const current = { ...unanswered, version: 2, answered: true };
+    const current = { ...unanswered, at: 2, version: 2, answered: true };
     answer({ analytics: true, marketing: false }, 2);
-    consent.syncConsent({ ...unanswered, version: 2 });
+    consent.syncConsent({ ...unanswered, at: 2, version: 2 });
     changed.mockReset();
 
     const restored = consent.syncConsent(old);
@@ -91,6 +92,26 @@ it('keeps the current policy on a page from before it changed', () => {
     expect(restored.granted.analytics).toBe(true);
     expect(changed).not.toHaveBeenCalled();
     expect(consent.sameAnswer(old, current)).toBe(false);
+});
+
+it('stays off on a page from before it was turned off', () => {
+    answer({ analytics: true, marketing: true });
+    const off = {
+        ...unanswered,
+        at: 2,
+        enabled: false,
+        granted: { necessary: true },
+        categories: categories.filter(({ required }) => required),
+    };
+    consent.syncConsent(off);
+    changed.mockReset();
+
+    const restored = consent.syncConsent(unanswered);
+
+    expect(restored.enabled).toBe(false);
+    expect(consent.sameAnswer(unanswered, restored)).toBe(false);
+    expect(consent.hasConsent('analytics')).toBe(false);
+    expect(changed).not.toHaveBeenCalled();
 });
 
 it.each([

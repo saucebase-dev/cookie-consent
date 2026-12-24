@@ -154,6 +154,19 @@ class CookieConsentTest extends TestCase
         $this->assertConsent(true, ['necessary' => true, 'analytics' => true, 'marketing' => false]);
     }
 
+    /** From a page opened before it was turned off. */
+    public function test_turned_off_a_late_answer_does_not_replace_the_kept_one(): void
+    {
+        Event::fake([ConsentUpdated::class]);
+        $this->settings(['enabled' => false]);
+
+        $this->post(route('cookie-consent.store'), ['version' => 1, 'choices' => ['analytics' => false, 'marketing' => false]])
+            ->assertRedirect()
+            ->assertCookieMissing(Consent::COOKIE);
+
+        Event::assertNotDispatched(ConsentUpdated::class);
+    }
+
     public function test_with_nothing_optional_the_notice_is_accepted_once(): void
     {
         $this->settings(['disabled_categories' => ['analytics', 'marketing']]);

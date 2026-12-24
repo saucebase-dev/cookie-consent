@@ -33,6 +33,7 @@ class CookieConsentServiceProvider extends ModuleServiceProvider
             }
 
             return [
+                'at' => now()->getTimestampMs(),
                 'enabled' => $settings->enabled,
                 'version' => $settings->version,
                 'position' => $settings->position,

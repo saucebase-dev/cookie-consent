@@ -24,7 +24,7 @@ Paths are relative to `modules/cookie-consent/` unless they say otherwise. Comma
 ## Rules
 
 - The answer has one owner, the cookie the server writes. The browser changes it by posting. Safari would delete a cookie that a script wrote after 7 days.
-- The cookie is plain text on purpose (`EncryptCookies::except`, not `HttpOnly`): Inertia restores old pages from the history with their old props, so the browser must check the cookie. `syncConsent()` corrects a restored page before anything is announced. `Consent` and `lib/consent.ts` read it the same way: change both together.
+- The cookie is plain text on purpose (`EncryptCookies::except`, not `HttpOnly`): Inertia restores old pages from the history with their old props, so the browser must check the cookie. `syncConsent()` corrects a restored page before anything is announced: the prop with the latest `at` has the settings that count. `Consent` and `lib/consent.ts` read it the same way: change both together.
 - The server deletes an answer to an old policy version. Without that, an old page from the history, which carries the old version, would accept it again.
 - An answer carries the version the visitor saw, and the server refuses another one. The banner then asks again.
 - Other tabs follow a change through `onOutsideChange()`: `cookieStore` where it exists, else when the visitor returns to the tab.

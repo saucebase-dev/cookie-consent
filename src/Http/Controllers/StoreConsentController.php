@@ -12,6 +12,11 @@ class StoreConsentController
 {
     public function __invoke(StoreConsentRequest $request, CookieConsentSettings $settings): RedirectResponse
     {
+        // From a page opened before it was turned off. An empty answer would replace the kept one.
+        if (! $settings->enabled) {
+            return back();
+        }
+
         $choices = $request->choices();
 
         event(new ConsentUpdated($choices));

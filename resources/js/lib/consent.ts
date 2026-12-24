@@ -29,13 +29,8 @@ function storedAnswer(): Partial<{
 /** The prop with the answer the cookie holds now, as `Consent` reads it on the server. */
 function fromCookie(page: CookieConsent): CookieConsent {
     const answer = storedAnswer();
-    // A page from before the policy changed: the visitor already answered the new one.
-    const consent =
-        latest &&
-        answer?.version === latest.version &&
-        answer.version !== page.version
-            ? latest
-            : page;
+    // A page from the history: the settings may have changed since.
+    const consent = latest && latest.at > page.at ? latest : page;
     const given =
         answer?.version === consent.version &&
         typeof answer.choices === 'object'
@@ -106,10 +101,10 @@ export function onOutsideChange(callback: () => void): () => void {
     return () => stop.abort();
 }
 
-/** Whether two props hold the same answer to the same policy. */
+/** Whether two props hold the same answer under the same settings. */
 export function sameAnswer(a: CookieConsent, b: CookieConsent): boolean {
     return (
-        a.version === b.version &&
+        a.at === b.at &&
         a.answered === b.answered &&
         JSON.stringify(a.granted) === JSON.stringify(b.granted)
     );
