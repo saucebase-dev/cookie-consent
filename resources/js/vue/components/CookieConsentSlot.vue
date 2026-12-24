@@ -86,8 +86,10 @@ function saveAll(accepted: boolean) {
         @reject="saveAll(false)"
         @preferences="open = true"
     />
+    <!-- The key: a new policy version drops choices not yet saved. -->
     <CookiePreferences
         v-if="optional.length"
+        :key="consent.version"
         v-model:open="open"
         :categories="consent.categories"
         :granted="consent.granted"

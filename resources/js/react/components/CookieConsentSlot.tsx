@@ -85,6 +85,8 @@ export function CookieConsentSlot() {
             )}
             {optional.length > 0 && (
                 <CookiePreferences
+                    // A new policy version drops choices not yet saved.
+                    key={consent.version}
                     open={open}
                     onOpenChange={setOpen}
                     categories={categories}

@@ -54,6 +54,15 @@ class CookieConsentTest extends TestCase
         $this->assertConsent(true, ['necessary' => true, 'analytics' => false, 'marketing' => true]);
     }
 
+    public function test_a_category_key_can_have_a_dot(): void
+    {
+        config(['cookie-consent.categories' => ['ads.google' => ['label' => 'Google Ads', 'description' => '']]]);
+
+        $this->answer(['ads.google' => true]);
+
+        $this->assertConsent(true, ['ads.google' => true]);
+    }
+
     public function test_a_new_policy_version_asks_again(): void
     {
         $this->answer(['analytics' => true, 'marketing' => true]);

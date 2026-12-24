@@ -14,7 +14,7 @@ class StoreConsentRequest extends FormRequest
     public function rules(): array
     {
         return collect(Consent::optionalCategories())
-            ->mapWithKeys(fn (string $category): array => ["choices.{$category}" => ['required', 'boolean']])
+            ->mapWithKeys(fn (string $category): array => ['choices.'.str_replace('.', '\\.', $category) => ['required', 'boolean']])
             // The version the visitor saw: a yes to an old policy is no yes to the new one.
             ->put('version', ['required', Rule::in([app(CookieConsentSettings::class)->version])])
             ->all();
@@ -24,7 +24,7 @@ class StoreConsentRequest extends FormRequest
     public function choices(): array
     {
         return collect(Consent::optionalCategories())
-            ->mapWithKeys(fn (string $category): array => [$category => $this->boolean("choices.{$category}")])
+            ->mapWithKeys(fn (string $category): array => [$category => (bool) $this->input('choices')[$category]])
             ->all();
     }
 }
