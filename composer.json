@@ -22,7 +22,7 @@
   "license": "MIT",
   "version": "v0.1.0",
   "require": {
-    "saucebase/core": "^3.7"
+    "saucebase/core": "^3.8"
   },
   "authors": [
     {
