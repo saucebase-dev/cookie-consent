@@ -1,0 +1,57 @@
+{
+  "name": "saucebase/cookie-consent",
+  "description": "Laravel cookie consent for Saucebase: a banner with Accept, Reject and Preferences, categories you set in config, and one consent check on the server and in the browser, so analytics and marketing scripts start only once a visitor agrees. Vue and React (Inertia).",
+  "keywords": [
+    "saucebase",
+    "saucebase-module",
+    "laravel",
+    "laravel-package",
+    "inertiajs",
+    "vuejs",
+    "reactjs",
+    "cookie-consent",
+    "cookie-banner",
+    "cookies",
+    "consent",
+    "gdpr",
+    "eprivacy",
+    "privacy"
+  ],
+  "homepage": "https://docs.saucebase.dev/modules/cookie-consent/",
+  "type": "saucebase-module",
+  "license": "MIT",
+  "version": "v0.1.0",
+  "require": {
+    "saucebase/core": "^3.8"
+  },
+  "authors": [
+    {
+      "name": "Saucebase",
+      "email": "hello@saucebase.dev"
+    }
+  ],
+  "extra": {
+    "saucebase": {
+      "frameworks": [
+        "vue",
+        "react"
+      ]
+    },
+    "laravel": {
+      "providers": [
+        "Modules\\CookieConsent\\Providers\\CookieConsentServiceProvider"
+      ]
+    }
+  },
+  "autoload": {
+    "psr-4": {
+      "Modules\\CookieConsent\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Modules\\CookieConsent\\Tests\\": "tests/"
+    }
+  },
+  "minimum-stability": "stable"
+}
