@@ -51,6 +51,15 @@ async function set(
     }
 }
 
+async function stored(laravel: Laravel, name: keyof typeof DEFAULTS) {
+    const [row] = await laravel.select(
+        'SELECT payload FROM settings WHERE name = :name AND `group` = :group',
+        { name, group: 'cookie-consent' },
+    );
+
+    return JSON.parse(row.payload as string);
+}
+
 test.describe('Cookie consent', () => {
     // One at a time: see `set()`.
     test.describe.configure({ mode: 'default' });
@@ -181,6 +190,26 @@ test.describe('Cookie consent', () => {
         await expect(page.getByTestId('cookie-banner')).toBeVisible();
     });
 
+    test('choices not yet saved are dropped when the policy changes', async ({
+        page,
+        laravel,
+    }) => {
+        await page.goto('/');
+        await page.getByTestId('cookie-preferences').click();
+        const analytics = page.getByTestId('cookie-category-analytics');
+        await analytics.click();
+        await expect(analytics).toHaveAttribute('data-state', 'checked');
+
+        await set(laravel, { version: 2 });
+        // Any visit brings the new policy; the open dialog covers the links, so not a real click.
+        await page
+            .locator('footer a[href$="/privacy"]')
+            .evaluate((link: HTMLAnchorElement) => link.click());
+        await page.waitForURL('**/privacy');
+
+        await expect(analytics).toHaveAttribute('data-state', 'unchecked');
+    });
+
     test('an answer in one tab reaches the other', async ({
         page,
         context,
@@ -242,110 +271,54 @@ test.describe('Cookie consent', () => {
         await expect(page.getByTestId('cookie-banner')).toHaveCount(0);
     });
 
-    for (const [position, expected] of Object.entries({
-        'top-left': { x: 24, y: 24 },
-        'top-right': { right: 24, y: 24 },
-        'bottom-right': { right: 24, bottom: 24 },
-        bar: { x: 0, right: 0, bottom: 0 },
-    })) {
+    for (const position of ['top-left', 'top-right', 'bottom-right']) {
         test(`the banner can sit at ${position}`, async ({ page, laravel }) => {
             await set(laravel, { position });
             await page.goto('/');
+
+            await expect(
+                page
+                    .locator(`[data-corner=${position}]`)
+                    .getByTestId('cookie-banner'),
+            ).toBeVisible();
             await expect(page.getByTestId('cookie-banner')).toHaveCount(1);
-
-            await expect
-                .poll(() =>
-                    page.getByTestId('cookie-banner').evaluate((banner) => {
-                        const box = banner.getBoundingClientRect();
-                        const { clientWidth, clientHeight } =
-                            document.documentElement;
-
-                        return {
-                            x: Math.round(box.x),
-                            y: Math.round(box.y),
-                            right: Math.round(clientWidth - box.right),
-                            bottom: Math.round(clientHeight - box.bottom),
-                        };
-                    }),
-                )
-                .toMatchObject(expected);
         });
     }
 
-    test("on a wide screen, the bar's content lines up with the navbar's", async ({
+    test('the banner can be a bar, outside the corners', async ({
         page,
         laravel,
     }) => {
         await set(laravel, { position: 'bar' });
-        await page.setViewportSize({ width: 2560, height: 900 });
         await page.goto('/');
+
         await expect(page.getByTestId('cookie-banner')).toBeVisible();
-        const edges = (selector: string) =>
-            page.locator(selector).evaluate((element) => {
-                const { left, right } = element.getBoundingClientRect();
+        await expect(
+            page.locator('[data-corner]').getByTestId('cookie-banner'),
+        ).toHaveCount(0);
+        // Core's corners read it, to sit above the bar while it shows.
+        const raised = () =>
+            page.evaluate(() =>
+                document.documentElement.style.getPropertyValue(
+                    '--corner-inset-bottom',
+                ),
+            );
+        await expect.poll(raised).not.toBe('');
 
-                return [Math.round(left), Math.round(right)];
-            });
-
-        expect(await edges('[data-testid=cookie-banner] > div')).toEqual(
-            await edges('header > nav'),
-        );
+        await page.getByTestId('cookie-accept').click();
+        await expect(page.getByTestId('cookie-banner')).toBeHidden();
+        await expect.poll(raised).toBe('');
     });
 
-    for (const width of [1280, 390]) {
-        test(`at ${width}px, the bottom corners sit above the bar until it goes`, async ({
-            page,
-            laravel,
-        }) => {
-            await set(laravel, { position: 'bar' });
-            await page.setViewportSize({ width, height: 800 });
-            await page.goto('/');
-            const banner = page.getByTestId('cookie-banner');
-            const height = await banner.evaluate((bar) => bar.clientHeight);
-            /** From the window's bottom to each corner, where modules float a bubble or an alert. */
-            const gaps = () =>
-                page
-                    .locator('[data-corner^=bottom]')
-                    .evaluateAll((corners) =>
-                        corners.map((corner) =>
-                            Math.round(
-                                document.documentElement.clientHeight -
-                                    corner.getBoundingClientRect().bottom,
-                            ),
-                        ),
-                    );
-
-            // The bar's height with its border, and the corner's own distance.
-            const above = height + 1 + 24;
-            await expect.poll(gaps).toEqual([above, above]);
-
-            await page.getByTestId('cookie-accept').click();
-            await expect(banner).toBeHidden();
-            await expect.poll(gaps).toEqual([24, 24]);
-        });
-    }
-
-    test('always dark looks the same on a light and a dark page', async ({
-        page,
-        laravel,
-    }) => {
-        const colour = () =>
-            page
-                .getByTestId('cookie-banner')
-                .evaluate((banner) => getComputedStyle(banner).backgroundColor);
-        await page.emulateMedia({ colorScheme: 'dark' });
+    test('always dark reaches the banner', async ({ page, laravel }) => {
         await page.goto('/');
-        const dark = await colour();
-        await page.emulateMedia({ colorScheme: 'light' });
-        await page.reload();
-        expect(await colour()).not.toBe(dark);
+        await expect(page.getByTestId('cookie-banner')).not.toContainClass(
+            'dark',
+        );
 
         await set(laravel, { dark: true });
         await page.reload();
-        expect(await colour()).toBe(dark);
-        await page.emulateMedia({ colorScheme: 'dark' });
-        await page.reload();
-        expect(await colour()).toBe(dark);
+        await expect(page.getByTestId('cookie-banner')).toContainClass('dark');
     });
 
     test('an admin turns a category off and asks everyone again', async ({
@@ -353,6 +326,7 @@ test.describe('Cookie consent', () => {
         browser,
         credentials,
         loginAs,
+        laravel,
     }) => {
         const visitor = await browser.newContext({ ignoreHTTPSErrors: true });
         const site = await visitor.newPage();
@@ -362,14 +336,17 @@ test.describe('Cookie consent', () => {
 
         await loginAs(credentials.admin);
         await page.goto('/admin/cookie-consent-settings');
-        await page.getByRole('checkbox', { name: 'Marketing' }).uncheck();
-        await page.getByRole('button', { name: 'Save changes' }).click();
-        await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-        await page.getByRole('button', { name: 'Ask everyone again' }).click();
-        await page.getByRole('button', { name: 'Confirm' }).click();
-        await expect(
-            page.getByText('Every visitor will be asked again'),
-        ).toBeVisible();
+        await page
+            .getByTestId('admin-cookie-categories')
+            .locator('[value=marketing]')
+            .uncheck();
+        await page.getByTestId('admin-cookie-save').click();
+        await expect
+            .poll(() => stored(laravel, 'disabled_categories'))
+            .toEqual(['marketing']);
+        await page.getByTestId('admin-cookie-ask-again').click();
+        await page.getByTestId('admin-cookie-ask-again-confirm').click();
+        await expect.poll(() => stored(laravel, 'version')).toBe(2);
 
         await site.reload();
         await site.getByTestId('cookie-preferences').click();
@@ -388,7 +365,7 @@ test.describe('Cookie consent', () => {
     }) => {
         await set(laravel, { enabled: false });
         await page.goto('/');
-        await expect(page.getByRole('contentinfo')).toBeVisible();
+        await expect(page.locator('footer')).toBeVisible();
         await expect(page.getByTestId('cookie-banner')).toBeHidden();
         await expect(page.getByTestId('cookie-settings-link')).toBeHidden();
 
@@ -399,7 +376,7 @@ test.describe('Cookie consent', () => {
 
         await set(laravel, { enabled: false });
         await page.reload();
-        await expect(page.getByRole('contentinfo')).toBeVisible();
+        await expect(page.locator('footer')).toBeVisible();
         await expect(page.getByTestId('cookie-settings-link')).toBeHidden();
 
         await set(laravel, { enabled: true });

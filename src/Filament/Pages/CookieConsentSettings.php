@@ -45,6 +45,7 @@ class CookieConsentSettings extends SettingsPage
                 ->label(__('Show the cookie banner'))
                 ->helperText(__('While it is off, nobody is asked and only necessary cookies are allowed. Answers already given count again once it is back on.')),
             CheckboxList::make('categories')
+                ->extraAttributes(['data-testid' => 'admin-cookie-categories'])
                 ->label(__('Ask visitors about'))
                 ->helperText(__('Leave out what your site does not use. With none, the banner is a notice with one Accept button.'))
                 ->options($optional->map(fn (array $category): string => __($category['label'])))
@@ -92,6 +93,11 @@ class CookieConsentSettings extends SettingsPage
         return $data;
     }
 
+    public function getSaveFormAction(): Action
+    {
+        return parent::getSaveFormAction()->extraAttributes(['data-testid' => 'admin-cookie-save']);
+    }
+
     /** @return array<Action> */
     protected function getHeaderActions(): array
     {
@@ -99,7 +105,9 @@ class CookieConsentSettings extends SettingsPage
             Action::make('ask_again')
                 ->label(__('Ask everyone again'))
                 ->color('gray')
+                ->extraAttributes(['data-testid' => 'admin-cookie-ask-again'])
                 ->requiresConfirmation()
+                ->modalSubmitAction(fn (Action $action): Action => $action->extraAttributes(['data-testid' => 'admin-cookie-ask-again-confirm']))
                 ->modalDescription(__('For when your cookie policy changes. Every visitor sees the banner again, and optional cookies stay off until they answer.'))
                 ->action(function (Settings $settings): void {
                     $settings->version++;
